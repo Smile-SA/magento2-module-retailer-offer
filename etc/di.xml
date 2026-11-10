@@ -73,10 +73,25 @@
         </arguments>
     </type>
 
+    <!-- Current retailer: in drive mode, the "Is discount" rule condition filters on the retailer's offers (offer.is_discount) -->
+    <type name="Smile\ElasticsuiteCatalogRule\Model\Rule\QueryContextResolver">
+        <arguments>
+            <argument name="providers" xsi:type="array">
+                <item name="retailer_store" xsi:type="object">Smile\RetailerOffer\Model\Rule\QueryContext\RetailerStoreProvider</item>
+            </argument>
+        </arguments>
+    </type>
+
     <!-- Session proxies -->
     <type name="Smile\RetailerOffer\Model\Rule\Condition\Product\SpecialAttribute\IsDiscount">
         <arguments>
             <argument name="customerSession" xsi:type="object">Magento\Customer\Model\Session\Proxy</argument>
+            <argument name="currentStore" xsi:type="object">Smile\StoreLocator\CustomerData\CurrentStore\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Smile\RetailerOffer\Model\Rule\QueryContext\RetailerStoreProvider">
+        <arguments>
+            <argument name="currentStore" xsi:type="object">Smile\StoreLocator\CustomerData\CurrentStore\Proxy</argument>
         </arguments>
     </type>
 </config>
