@@ -101,10 +101,7 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
                 [$fromValue, $toValue] = $filter;
                 $this->setCurrentValue(['from' => $fromValue, 'to' => $toValue]);
 
-                $this->addQueryFilter(
-                    $fromValue === '' ? null : (float) $fromValue,
-                    $toValue === '' ? null : (float) $toValue
-                );
+                $this->addQueryFilter($this->getRangeBounds($fromValue, $toValue));
 
                 $this->getLayer()->getState()->addFilter(
                     // @phpstan-ignore-next-line
@@ -130,9 +127,28 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
     }
 
     /**
-     * Compute proper price interval for current Retailer.
+     * Build the price range bounds, with an exclusive upper bound unless both bounds are equal.
+     *
+     * @return array<string, float>
      */
-    private function addQueryFilter(?float $fromValue, ?float $toValue): void
+    private function getRangeBounds(string $fromValue, string $toValue): array
+    {
+        $from = $fromValue === '' ? null : (float) $fromValue;
+        $to = $toValue === '' ? null : (float) $toValue;
+
+        if ($from !== null && $from === $to) {
+            return ['gte' => $from, 'lte' => $to];
+        }
+
+        return array_filter(['gte' => $from, 'lt' => $to], 'is_float');
+    }
+
+    /**
+     * Compute proper price interval for current Retailer.
+     *
+     * @param array<string, float> $bounds Range bounds keyed by gte, lt or lte.
+     */
+    private function addQueryFilter(array $bounds): void
     {
         $sellerIdFilter = $this->queryFactory->create(
             QueryInterface::TYPE_TERM,
@@ -142,10 +158,7 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
 
         $rangeFilter = $this->queryFactory->create(
             QueryInterface::TYPE_RANGE,
-            [
-                'field' => 'offer.price',
-                'bounds' => array_filter(['gte' => $fromValue, 'lte' => $toValue], 'is_float'),
-            ]
+            ['field' => 'offer.price', 'bounds' => $bounds]
         );
         $mustClause['must'][] = $rangeFilter;
 
