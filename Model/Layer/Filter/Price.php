@@ -54,7 +54,7 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
         private Settings $settingsHelper,
         private CurrentStore $currentStore,
         private QueryFactory $queryFactory,
-        Mapper $requestFieldMapper,
+        private Mapper $requestFieldMapper,
         array $data = []
     ) {
         parent::__construct(
@@ -101,7 +101,7 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
                 [$fromValue, $toValue] = $filter;
                 $this->setCurrentValue(['from' => $fromValue, 'to' => $toValue]);
 
-                $this->addQueryFilter($fromValue, $toValue);
+                $this->addQueryFilter($this->getRangeBounds($fromValue, $toValue));
 
                 $this->getLayer()->getState()->addFilter(
                     // @phpstan-ignore-next-line
@@ -127,9 +127,44 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
     }
 
     /**
-     * Compute proper price interval for current Retailer.
+     * Retrieve the field the price facet is read from: offer price of the current retailer, web price otherwise.
+     *
+     * DecimalFilterTrait::_getItemsData() runs in this class scope and the parent method is private.
+     *
+     * @SuppressWarnings(PHPMD.UnusedPrivateMethod)
      */
-    private function addQueryFilter(int $fromValue, int $toValue): void
+    private function getFilterField(): string
+    {
+        if (!$this->getRetailerId() || !$this->settingsHelper->useStoreOffers()) {
+            return $this->requestFieldMapper->getMappedFieldName('price');
+        }
+
+        return 'offer.price';
+    }
+
+    /**
+     * Build the price range bounds, with an exclusive upper bound unless both bounds are equal.
+     *
+     * @return array<string, float>
+     */
+    private function getRangeBounds(string $fromValue, string $toValue): array
+    {
+        $from = $fromValue === '' ? null : (float) $fromValue;
+        $to = $toValue === '' ? null : (float) $toValue;
+
+        if ($from !== null && $from === $to) {
+            return ['gte' => $from, 'lte' => $to];
+        }
+
+        return array_filter(['gte' => $from, 'lt' => $to], 'is_float');
+    }
+
+    /**
+     * Compute proper price interval for current Retailer.
+     *
+     * @param array<string, float> $bounds Range bounds keyed by gte, lt or lte.
+     */
+    private function addQueryFilter(array $bounds): void
     {
         $sellerIdFilter = $this->queryFactory->create(
             QueryInterface::TYPE_TERM,
@@ -139,7 +174,7 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
 
         $rangeFilter = $this->queryFactory->create(
             QueryInterface::TYPE_RANGE,
-            ['field' => 'offer.price', 'bounds' => ['gte' => $fromValue, 'lte' => $toValue]]
+            ['field' => 'offer.price', 'bounds' => $bounds]
         );
         $mustClause['must'][] = $rangeFilter;
 
