@@ -54,7 +54,7 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
         private Settings $settingsHelper,
         private CurrentStore $currentStore,
         private QueryFactory $queryFactory,
-        Mapper $requestFieldMapper,
+        private Mapper $requestFieldMapper,
         array $data = []
     ) {
         parent::__construct(
@@ -124,6 +124,22 @@ class Price extends \Smile\ElasticsuiteCatalog\Model\Layer\Filter\Price
         }
 
         return $retailerId;
+    }
+
+    /**
+     * Retrieve the field the price facet is read from: offer price of the current retailer, web price otherwise.
+     *
+     * DecimalFilterTrait::_getItemsData() runs in this class scope and the parent method is private.
+     *
+     * @SuppressWarnings(PHPMD.UnusedPrivateMethod)
+     */
+    private function getFilterField(): string
+    {
+        if (!$this->getRetailerId() || !$this->settingsHelper->useStoreOffers()) {
+            return $this->requestFieldMapper->getMappedFieldName('price');
+        }
+
+        return 'offer.price';
     }
 
     /**
